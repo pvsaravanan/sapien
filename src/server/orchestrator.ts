@@ -49,7 +49,7 @@ import type {
 import { BLOCK, CACHE_POINT, withWorkerSlot } from "./engine";
 import { InputError } from "./errors";
 import { maybeExtract } from "./extraction";
-import { fileBlocks, filesFor, getFile } from "./files";
+import { cleanupOrphanedFiles, fileBlocks, filesFor, getFile } from "./files";
 import { toFigure, type FigureDraft, type FileView } from "../core/figure";
 import { splitRubric } from "../core/answer-format";
 import { PROVIDERS } from "../core/provider-info";
@@ -114,6 +114,7 @@ export function getTurnKind(id: string): TurnKind | null {
 export function boot() {
   if (state.booted) return;
   state.booted = true;
+  cleanupOrphanedFiles();
   for (const s of listSessions()) {
     if (s.status === "running") {
       mutate(s.id, (x) => {

@@ -55,6 +55,11 @@ test("partialStringField decodes streaming JSON safely", () => {
 });
 
 test("files: upload sniffing, content blocks, and transcript attribution", async () => {
+  const abandoned = files.saveFile("abandoned.txt", Buffer.from("stale upload"));
+  const recent = files.saveFile("recent.txt", Buffer.from("recent upload"));
+  const abandonedMeta = path.join(dir, "files", abandoned.id, "meta.json");
+  fs.writeFileSync(abandonedMeta, JSON.stringify({ ...abandoned, createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString() }));
+  // createSession calls boot, which sweeps old uploads that no record references.
   assert.throws(() => files.saveFile("evil.exe", Buffer.from("MZ\0\0binary")), /Unsupported/);
   const pdf = files.saveFile("lecture3.pdf", Buffer.from("%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n2 0 obj << /Type /Pages >> endobj"));
   assert.equal(pdf.kind, "pdf");
@@ -72,6 +77,8 @@ test("files: upload sniffing, content blocks, and transcript attribution", async
     },
   ];
   const s0 = orch.createSession({ kind: "teach", topic: "", attachmentIds: [pdf.id, png.id, notes.id] });
+  assert.equal(files.getFile(abandoned.id), null, "stale unreferenced upload was removed on boot");
+  assert.ok(files.getFile(recent.id), "recent unreferenced upload was kept");
   await until(() => {
     const l = orch.getLive(s0.id);
     if (l?.text) streamedSeen = l.text;
