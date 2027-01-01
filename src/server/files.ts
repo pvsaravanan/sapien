@@ -110,6 +110,25 @@ export function deleteFiles(ids: string[]) {
   for (const id of ids) if (SAFE_ID.test(id) && !used.has(id)) fs.rmSync(path.join(FILES_DIR, id), { recursive: true, force: true });
 }
 
+/** Remove abandoned uploads after they have had a day to be attached. */
+export function cleanupOrphanedFiles(now = Date.now()) {
+  if (!fs.existsSync(FILES_DIR)) return;
+  const used = new Set([...listSessions(), ...listRoadmaps()].flatMap((x) => x.attachments ?? []));
+  for (const id of fs.readdirSync(FILES_DIR)) {
+    if (!SAFE_ID.test(id) || used.has(id)) continue;
+    const dir = path.join(FILES_DIR, id);
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(dir, "meta.json"), "utf8")) as Partial<Attachment>;
+      const createdAt = Date.parse(meta.createdAt ?? "");
+      if (Number.isFinite(createdAt) && now - createdAt > 24 * 60 * 60 * 1000) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    } catch {
+      // Ignore incomplete or unreadable upload directories.
+    }
+  }
+}
+
 /** Message content blocks (Anthropic format) for a set of files, newest kept first
  *  when the request budget runs out. */
 export type ContentBlock =
